@@ -1,6 +1,6 @@
 name: wsl-files
 label: WSL Files
-version: 0.1.0
+version: 0.1.1
 author: Bradon Fredrickson
 description: >
   File manager pane for Hermes Desktop on a remote gateway: browse, edit,

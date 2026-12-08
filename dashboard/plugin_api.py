@@ -23,7 +23,16 @@ router = APIRouter()
 PLUGIN_ID = "wsl-files"
 HOME = Path.home()
 DEFAULT_ROOTS = ["~"]
-BLOCKED_NAMES = {".ssh", ".gnupg", ".env", "auth.json", ".aws", ".netrc"}
+# Any path with one of these names in it is refused, even inside an allowed folder.
+BLOCKED_NAMES = {
+    ".ssh", ".gnupg", ".env", "auth.json", ".aws", ".netrc",
+    ".bashrc", ".profile", ".zshrc",          # shell files hold exported tokens
+    ".claude", ".claude.json",                # Claude login
+    ".pgpass", ".docker", ".git-credentials", ".kube",
+    ".config",                                # gh and other CLI tokens
+    ".hermes",                                # Hermes config, secrets, state
+    "secrets",
+}
 TRASH_DIR = HOME / ".local/share/Trash/files"
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -47,9 +56,11 @@ def _safe(path: str) -> Path:
     if not path:
         raise HTTPException(400, "path is required")
     p = Path(os.path.expanduser(path)).resolve()
-    if not any(p == root or root in p.parents for root in _allowed_roots()):
+    root = next((r for r in _allowed_roots() if p == r or r in p.parents), None)
+    if root is None:
         raise HTTPException(403, f"{p} is outside the allowed folders")
-    if BLOCKED_NAMES & set(p.parts):
+    # Check names below the allowed folder only, so a root that itself sits under one still works.
+    if BLOCKED_NAMES & set(p.relative_to(root).parts):
         raise HTTPException(403, "That path is blocked (secrets)")
     return p
 
